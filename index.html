@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Tap &amp; Play Symbols</title>
+  <meta name="description" content="Touch-reactive sensory symbols with gentle pentatonic chimes." />
+  <meta name="theme-color" content="#0b1026" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tap & Play" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #0b1026;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle corner hold target for parents */
+    #parent-lock-btn {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 20;
+      touch-action: none;
+      padding: 0;
+      transition: background 0.2s ease, opacity 0.2s ease;
+      opacity: 0.45;
+    }
+
+    #parent-lock-btn.holding {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    #parent-lock-btn svg {
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.2);
+      stroke-width: 3;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: #ffd166;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      stroke-dasharray: 113.1;
+      stroke-dashoffset: 113.1;
+    }
+
+    /* Parent Modal Overlay */
+    #parent-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 28, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+      touch-action: auto;
+    }
+
+    #parent-modal.open {
+      display: flex;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 390px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #151c38;
+      color: #f4f6ff;
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: 0.2px;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .section {
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      display: block;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9aa7d1;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .btn-group.two-col {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .opt-btn {
+      background: rgba(255, 255, 255, 0.07);
+      color: #dce3ff;
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .opt-btn.active {
+      background: rgba(255, 209, 102, 0.18);
+      border-color: #ffd166;
+      color: #ffd166;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .toggle-sub {
+      font-size: 0.75rem;
+      color: #9aa7d1;
+    }
+
+    .switch {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: #4cd964;
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .action-btn {
+      background: rgba(255, 255, 255, 0.11);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .action-btn.primary {
+      background: #ffd166;
+      color: #14182d;
+      grid-column: span 2;
+    }
+
+    .status-pill {
+      margin-top: 12px;
+      font-size: 0.76rem;
+      color: #9aa7d1;
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Hold 3 seconds to open Parent Menu -->
+  <button id="parent-lock-btn" aria-label="Hold 3 seconds for Parent Menu">
+    <svg viewBox="0 0 44 44">
+      <circle class="ring-bg" cx="22" cy="22" r="18"></circle>
+      <circle class="ring-progress" id="lock-ring" cx="22" cy="22" r="18"></circle>
+      <path d="M17 21v-2.5a5 5 0 0 1 10 0V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: #fff;" />
+      <rect x="15" y="21" width="14" height="10" rx="2.5" fill="none" stroke="#fff" stroke-width="2" />
+    </svg>
+  </button>
+
+  <div id="parent-modal" role="dialog" aria-modal="true" aria-labelledby="parent-title">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title" id="parent-title">Parent Menu</h2>
+        <button class="close-btn" id="close-menu-btn">Done</button>
+      </div>
+
+      <div class="section">
+        <span class="section-label">Visual Theme</span>
+        <div class="btn-group">
+          <button class="opt-btn active" data-theme="cosmic">Cosmic Glow</button>
+          <button class="opt-btn" data-theme="contrast">High Contrast</button>
+          <button class="opt-btn" data-theme="daylight">Soft Daylight</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <span class="section-label">Motion Pace</span>
+        <div class="btn-group two-col">
+          <button class="opt-btn" data-pace="calm">Calm Drift</button>
+          <button class="opt-btn active" data-pace="playful">Playful</button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-name">Gentle Music &amp; Chimes</span>
+          <span class="toggle-sub">Soft pentatonic marimba &amp; harp</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-sound" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-name">Keep Screen Awake</span>
+          <span class="toggle-sub" id="wakelock-status">Requesting wake lock...</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-wakelock" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn" id="btn-reset">Reset Symbols</button>
+        <button class="action-btn" id="btn-fullscreen">Fullscreen</button>
+        <button class="action-btn primary" id="btn-install" style="display: none;">Install to Home Screen</button>
+      </div>
+
+      <div class="status-pill" id="pwa-status">
+        Tip: Hold the corner lock for 3 seconds anytime to reopen this menu. Pair with Android App Pinning for car rides.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =====================================================
+      // 1. STATE & THEMES
+      // =====================================================
+      const THEMES = {
+        cosmic: {
+          bgTop: '#080d22',
+          bgBottom: '#161b40',
+          themeColor: '#0b1026',
+          glow: true,
+          starColor: 'rgba(255,255,255,0.42)',
+          palette: ['#FFD166', '#FF6B9D', '#48DBFB', '#55EFC4', '#A29BFE', '#FF9F43', '#FF7675', '#74B9FF'],
+          stroke: 'rgba(255,255,255,0.3)',
+          faceColor: '#1b1d36'
+        },
+        contrast: {
+          bgTop: '#000000',
+          bgBottom: '#0a0a0a',
+          themeColor: '#000000',
+          glow: false,
+          starColor: 'rgba(255,255,255,0.18)',
+          palette: ['#FFFFFF', '#FF2E2E', '#FFE600', '#00B8FF', '#FFFFFF', '#00E676', '#FF6D00', '#FFFFFF'],
+          stroke: '#FFFFFF',
+          faceColor: '#000000'
+        },
+        daylight: {
+          bgTop: '#FFF9EC',
+          bgBottom: '#FCEFD8',
+          themeColor: '#FFF9EC',
+          glow: false,
+          starColor: 'rgba(230,175,90,0.22)',
+          palette: ['#FF6B6B', '#FF9F1C', '#2EC4B6', '#3A86FF', '#9B5DE5', '#F15BB5', '#06D6A0', '#FFB703'],
+          stroke: 'rgba(40,40,60,0.15)',
+          faceColor: '#2d3142'
+        }
+      };
+
+      const SYMBOL_TYPES = [
+        'star', 'heart', 'sun', 'moon', 'flower',
+        'spiral', 'ring', 'triangle', 'butterfly', 'note'
+      ];
+
+      const STORAGE_KEY = 'tap_play_symbols_prefs_v1';
+      let prefs = {
+        theme: 'cosmic',
+        pace: 'playful',
+        sound: true,
+        wakeLock: true
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        prefs = { ...prefs, ...saved };
+      } catch (_) {}
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch (_) {}
+      }
+
+      // =====================================================
+      // 2. SCREEN WAKE LOCK API (Car Ride Ready)
+      // =====================================================
+      let wakeLockSentinel = null;
+      const wakeStatusEl = document.getElementById('wakelock-status');
+
+      async function acquireWakeLock() {
+        if (!prefs.wakeLock) {
+          wakeStatusEl.textContent = 'Off (screen follows phone timeout)';
+          return;
+        }
+        if (!('wakeLock' in navigator)) {
+          wakeStatusEl.textContent = 'Not supported in this browser';
+          return;
+        }
+        if (document.visibilityState !== 'visible') return;
+        try {
+          if (wakeLockSentinel) return;
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeStatusEl.textContent = 'Active — screen will stay on';
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            if (prefs.wakeLock && document.visibilityState === 'visible') {
+              wakeStatusEl.textContent = 'Paused — tap screen to re-activate';
+            }
+          });
+        } catch (_) {
+          wakeStatusEl.textContent = 'Waiting for first tap / HTTPS';
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          try {
+            await wakeLockSentinel.release();
+          } catch (_) {}
+          wakeLockSentinel = null;
+        }
+        wakeStatusEl.textContent = 'Off (screen follows phone timeout)';
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && prefs.wakeLock) {
+          acquireWakeLock();
+        }
+      });
+
+      // =====================================================
+      // 3. WEB AUDIO SYNTHESIZER (C-Major Pentatonic)
+      // =====================================================
+      // C4, D4, E4, G4, A4, C5, D5, E5, G5, A5
+      const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+      let audioCtx = null;
+      let lastDragNoteTime = 0;
+
+      function ensureAudio() {
+        if (!prefs.sound) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playMarimba(noteIndex, gainLevel = 0.22) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freq = PENTATONIC[noteIndex % PENTATONIC.length];
+
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const overGain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainLevel, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+
+        overGain.gain.setValueAtTime(0.001, now);
+        overGain.gain.exponentialRampToValueAtTime(gainLevel * 0.22, now + 0.01);
+        overGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + 0.7);
+        overtone.stop(now + 0.22);
+      }
+
+      function playSpawnChime(noteIndex) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const base = PENTATONIC[(noteIndex + 2) % PENTATONIC.length];
+        [base, base * 1.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.06);
+          gain.gain.setValueAtTime(0.001, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.06 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.06 + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.6);
+        });
+      }
+
+      function playHarpSparkle(yRatio) {
+        const nowMs = performance.now();
+        if (nowMs - lastDragNoteTime < 110) return;
+        lastDragNoteTime = nowMs;
+        const idx = Math.max(0, Math.min(PENTATONIC.length - 1, Math.floor((1 - yRatio) * PENTATONIC.length)));
+        playMarimba(idx, 0.09);
+      }
+
+      // =====================================================
+      // 4. CANVAS SETUP & ENTITIES
+      // =====================================================
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      let bgStars = [];
+      let symbols = [];
+      let particles = [];
+      let ripples = [];
+      let activePointers = new Map();
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        initBgStars();
+      }
+
+      function initBgStars() {
+        bgStars = [];
+        const count = Math.min(55, Math.floor((W * H) / 14000));
+        for (let i = 0; i < count; i++) {
+          bgStars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 1.2 + Math.random() * 2.2,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.015 + Math.random() * 0.025
+          });
+        }
+      }
+
+      function randomColorIndex() {
+        return Math.floor(Math.random() * 8);
+      }
+
+      function createSymbol(x, y, typeOverride = null) {
+        const minDim = Math.min(W, H);
+        const baseRadius = Math.max(36, Math.min(58, minDim * 0.11));
+        const speedMult = prefs.pace === 'calm' ? 0.45 : 1.0;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (0.35 + Math.random() * 0.55) * speedMult;
+
+        return {
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: baseRadius * (0.85 + Math.random() * 0.3),
+          type: typeOverride || SYMBOL_TYPES[Math.floor(Math.random() * SYMBOL_TYPES.length)],
+          colorIdx: randomColorIndex(),
+          noteIdx: Math.floor(Math.random() * PENTATONIC.length),
+          rot: (Math.random() - 0.5) * 0.5,
+          vRot: (Math.random() - 0.5) * 0.012,
+          scale: 0.1,
+          targetScale: 1,
+          scaleVel: 0,
+          pulsePhase: Math.random() * Math.PI * 2,
+          glowBoost: 0,
+          removing: false,
+          alpha: 1
+        };
+      }
+
+      function seedSymbols() {
+        symbols = [];
+        const initialCount = Math.min(12, Math.max(8, Math.floor((W * H) / 48000)));
+        const pad = 70;
+        for (let i = 0; i < initialCount; i++) {
+          const x = pad + Math.random() * Math.max(60, W - pad * 2);
+          const y = pad + Math.random() * Math.max(60, H - pad * 2);
+          const sym = createSymbol(x, y, SYMBOL_TYPES[i % SYMBOL_TYPES.length]);
+          sym.scale = 0.7 + Math.random() * 0.3;
+          symbols.push(sym);
+        }
+      }
+
+      function spawnParticles(x, y, color, count = 18, speedScale = 1) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+          const sp = (1.8 + Math.random() * 4.5) * speedScale;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            r: 3 + Math.random() * 5.5,
+            color,
+            life: 1,
+            decay: 0.022 + Math.random() * 0.022,
+            isStar: Math.random() < 0.35
+          });
+        }
+      }
+
+      function spawnRipple(x, y, color, maxR = 120) {
+        ripples.push({ x, y, r: 10, maxR, color, life: 1 });
+      }
+
+      // =====================================================
+      // 5. VECTOR SYMBOL RENDERERS (10 Shapes)
+      // =====================================================
+      function drawStarPath(c, r, points = 5, innerRatio = 0.48) {
+        c.beginPath();
+        for (let i = 0; i < points * 2; i++) {
+          const rad = i % 2 === 0 ? r : r * innerRatio;
+          const ang = -Math.PI / 2 + (i * Math.PI) / points;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+      }
+
+      function drawSymbol(sym, theme) {
+        const color = theme.palette[sym.colorIdx % theme.palette.length];
+        const breathe = 1 + Math.sin(sym.pulsePhase) * 0.04;
+        const sc = Math.max(0.05, sym.scale * breathe);
+
+        ctx.save();
+        ctx.translate(sym.x, sym.y);
+        ctx.rotate(sym.rot);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = sym.alpha;
+
+        if (theme.glow || sym.glowBoost > 0.05) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = (theme.glow ? 18 : 8) + sym.glowBoost * 24;
+        }
+
+        ctx.fillStyle = color;
+        ctx.strokeStyle = theme.stroke;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        const r = sym.r;
+
+        switch (sym.type) {
+          case 'star': {
+            drawStarPath(ctx, r, 5, 0.48);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case 'heart': {
+            ctx.beginPath();
+            ctx.moveTo(0, r * 0.85);
+            ctx.bezierCurveTo(-r * 1.15, r * 0.15, -r * 0.95, -r * 0.85, 0, -r * 0.3);
+            ctx.bezierCurveTo(r * 0.95, -r * 0.85, r * 1.15, r * 0.15, 0, r * 0.85);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case 'sun': {
+            // Rays
+            const rays = 10;
+            for (let i = 0; i < rays; i++) {
+              const a = (i * Math.PI * 2) / rays;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72);
+              ctx.lineTo(Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05);
+              ctx.strokeStyle = color;
+              ctx.lineWidth = r * 0.14;
+              ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            // Friendly smile
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = theme.faceColor;
+            ctx.beginPath();
+            ctx.arc(-r * 0.18, -r * 0.08, r * 0.075, 0, Math.PI * 2);
+            ctx.arc(r * 0.18, -r * 0.08, r * 0.075, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = theme.faceColor;
+            ctx.lineWidth = r * 0.065;
+            ctx.beginPath();
+            ctx.arc(0, r * 0.04, r * 0.22, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+            break;
+          }
+          case 'moon': {
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.82, 0.35 * Math.PI, 1.65 * Math.PI, false);
+            ctx.arc(r * 0.34, 0, r * 0.65, 1.52 * Math.PI, 0.48 * Math.PI, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case 'flower': {
+            const petals = 6;
+            for (let i = 0; i < petals; i++) {
+              const a = (i * Math.PI * 2) / petals;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#FFF3B0';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case 'spiral': {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = r * 0.18;
+            ctx.beginPath();
+            const turns = 2.6;
+            const steps = 60;
+            for (let i = 0; i <= steps; i++) {
+              const t = i / steps;
+              const ang = t * Math.PI * 2 * turns;
+              const rad = t * r * 0.9;
+              const px = Math.cos(ang) * rad;
+              const py = Math.sin(ang) * rad;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            break;
+          }
+          case 'ring': {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = r * 0.22;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case 'triangle': {
+            ctx.beginPath();
+            for (let i = 0; i < 3; i++) {
+              const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+              const px = Math.cos(a) * r * 0.92;
+              const py = Math.sin(a) * r * 0.92;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.lineWidth = r * 0.22;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+            ctx.fill();
+            break;
+          }
+          case 'butterfly': {
+            // Left & right wings
+            [-1, 1].forEach((dir) => {
+              ctx.beginPath();
+              ctx.ellipse(dir * r * 0.44, -r * 0.22, r * 0.46, r * 0.34, dir * -0.35, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.ellipse(dir * r * 0.34, r * 0.3, r * 0.32, r * 0.26, dir * 0.3, 0, Math.PI * 2);
+              ctx.fill();
+            });
+            // Body
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = theme.faceColor;
+            ctx.beginPath();
+            ctx.ellipse(0, 0.05 * r, r * 0.12, r * 0.52, 0, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case 'note': {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = r * 0.17;
+            // Stem + flag
+            ctx.beginPath();
+            ctx.moveTo(r * 0.12, r * 0.45);
+            ctx.lineTo(r * 0.12, -r * 0.72);
+            ctx.quadraticCurveTo(r * 0.75, -r * 0.55, r * 0.62, -r * 0.05);
+            ctx.stroke();
+            // Head
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.14, r * 0.5, r * 0.34, r * 0.24, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // =====================================================
+      // 6. MULTI-TOUCH & DRAG INTERACTIONS
+      // =====================================================
+      function triggerSymbolTap(sym, tapX, tapY) {
+        const theme = THEMES[prefs.theme];
+        const color = theme.palette[sym.colorIdx % theme.palette.length];
+
+        // Spring bounce + spin + gentle knock
+        sym.scaleVel += 0.26;
+        sym.vRot = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.1);
+        sym.glowBoost = 1;
+        sym.colorIdx = (sym.colorIdx + 1 + Math.floor(Math.random() * 3)) % theme.palette.length;
+
+        const dx = sym.x - tapX;
+        const dy = sym.y - tapY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const boost = prefs.pace === 'calm' ? 1.5 : 2.8;
+        sym.vx += (dx / dist) * boost + (Math.random() - 0.5) * 1.2;
+        sym.vy += (dy / dist) * boost + (Math.random() - 0.5) * 1.2;
+
+        spawnParticles(sym.x, sym.y, color, 20, 1.1);
+        spawnRipple(sym.x, sym.y, color, sym.r * 2.6);
+        playMarimba(sym.noteIdx, 0.24);
+        sym.noteIdx = (sym.noteIdx + 1) % PENTATONIC.length;
+      }
+
+      function handleTapDown(x, y, pointerId) {
+        // Re-ensure audio & wake lock on user gesture
+        ensureAudio();
+        if (prefs.wakeLock && !wakeLockSentinel) {
+          acquireWakeLock();
+        }
+
+        activePointers.set(pointerId, { x, y, lastX: x, lastY: y });
+
+        // Check topmost symbol hit
+        let hit = null;
+        for (let i = symbols.length - 1; i >= 0; i--) {
+          const sym = symbols[i];
+          if (sym.removing) continue;
+          const d = Math.hypot(sym.x - x, sym.y - y);
+          if (d <= sym.r * 1.22) {
+            hit = sym;
+            break;
+          }
+        }
+
+        if (hit) {
+          triggerSymbolTap(hit, x, y);
+        } else {
+          // Spawn a brand-new symbol where tapped
+          const sym = createSymbol(x, y);
+          sym.scale = 0.2;
+          sym.scaleVel = 0.22;
+          sym.glowBoost = 0.9;
+          symbols.push(sym);
+
+          // Cap total symbols gently so performance stays rock-solid
+          const active = symbols.filter((s) => !s.removing);
+          if (active.length > 22) {
+            active[0].removing = true;
+          }
+
+          const theme = THEMES[prefs.theme];
+          const color = theme.palette[sym.colorIdx % theme.palette.length];
+          spawnParticles(x, y, color, 14, 0.9);
+          spawnRipple(x, y, color, 100);
+          playSpawnChime(sym.noteIdx);
+        }
+      }
+
+      function handlePointerDrag(x, y, pointerId) {
+        const ptr = activePointers.get(pointerId);
+        if (!ptr) return;
+
+        const dx = x - ptr.lastX;
+        const dy = y - ptr.lastY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) return;
+
+        const theme = THEMES[prefs.theme];
+        const trailColor = theme.palette[Math.floor((x / Math.max(1, W)) * theme.palette.length) % theme.palette.length];
+
+        // Sparkle trail
+        particles.push({
+          x: x + (Math.random() - 0.5) * 8,
+          y: y + (Math.random() - 0.5) * 8,
+          vx: -dx * 0.08 + (Math.random() - 0.5) * 1.4,
+          vy: -dy * 0.08 + (Math.random() - 0.5) * 1.4,
+          r: 3.5 + Math.random() * 4.5,
+          color: trailColor,
+          life: 1,
+          decay: 0.032,
+          isStar: Math.random() < 0.45
+        });
+
+        // Swirl & gently nudge nearby symbols
+        const influenceR = 135;
+        let touchedAny = false;
+        for (const sym of symbols) {
+          if (sym.removing) continue;
+          const sx = sym.x - x;
+          const sy = sym.y - y;
+          const d = Math.hypot(sx, sy);
+          if (d < influenceR) {
+            const force = (1 - d / influenceR) * 0.28;
+            sym.vx += dx * force * 0.35;
+            sym.vy += dy * force * 0.35;
+            sym.vRot += (dx - dy) * 0.0012;
+            sym.glowBoost = Math.min(1, sym.glowBoost + 0.14);
+            touchedAny = true;
+          }
+        }
+
+        if (touchedAny || dist > 18) {
+          playHarpSparkle(y / Math.max(1, H));
+        }
+
+        ptr.lastX = x;
+        ptr.lastY = y;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        handleTapDown(e.clientX, e.clientY, e.pointerId);
+      }, { passive: false });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        e.preventDefault();
+        handlePointerDrag(e.clientX, e.clientY, e.pointerId);
+      }, { passive: false });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // Block accidental context menu / pinch zoom
+      window.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+      // =====================================================
+      // 7. ANIMATION LOOP (60fps)
+      // =====================================================
+      function updateAndRender() {
+        const theme = THEMES[prefs.theme];
+        const maxSpeed = prefs.pace === 'calm' ? 1.4 : 3.2;
+        const baseDrift = prefs.pace === 'calm' ? 0.32 : 0.72;
+
+        // Background gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, theme.bgTop);
+        grad.addColorStop(1, theme.bgBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Twinkling ambient dots
+        for (const st of bgStars) {
+          st.phase += st.speed;
+          const a = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(st.phase));
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = theme.starColor;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Ripples
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += (rp.maxR - rp.r) * 0.12 + 1.8;
+          rp.life -= 0.032;
+          if (rp.life <= 0) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = rp.life * 0.55;
+          ctx.strokeStyle = rp.color;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Symbols physics + render
+        for (let i = symbols.length - 1; i >= 0; i--) {
+          const sym = symbols[i];
+          sym.pulsePhase += prefs.pace === 'calm' ? 0.025 : 0.045;
+
+          // Spring scale animation
+          const springForce = (sym.targetScale - sym.scale) * 0.16;
+          sym.scaleVel = (sym.scaleVel + springForce) * 0.78;
+          sym.scale += sym.scaleVel;
+
+          // Damping toward gentle ambient speed
+          const sp = Math.hypot(sym.vx, sym.vy);
+          if (sp > maxSpeed) {
+            sym.vx *= 0.94;
+            sym.vy *= 0.94;
+          } else if (sp > baseDrift) {
+            sym.vx *= 0.985;
+            sym.vy *= 0.985;
+          } else if (sp < baseDrift * 0.5) {
+            sym.vx += (Math.random() - 0.5) * 0.08;
+            sym.vy += (Math.random() - 0.5) * 0.08;
+          }
+
+          sym.x += sym.vx;
+          sym.y += sym.vy;
+          sym.rot += sym.vRot;
+          sym.vRot *= 0.96;
+          if (Math.abs(sym.vRot) < 0.005) {
+            sym.vRot += (sym.vRot >= 0 ? 1 : -1) * 0.0004;
+          }
+
+          sym.glowBoost = Math.max(0, sym.glowBoost - 0.025);
+
+          // Soft bounce off edges
+          const pad = sym.r * 0.95;
+          if (sym.x < pad) { sym.x = pad; sym.vx = Math.abs(sym.vx); }
+          if (sym.x > W - pad) { sym.x = W - pad; sym.vx = -Math.abs(sym.vx); }
+          if (sym.y < pad) { sym.y = pad; sym.vy = Math.abs(sym.vy); }
+          if (sym.y > H - pad) { sym.y = H - pad; sym.vy = -Math.abs(sym.vy); }
+
+          if (sym.removing) {
+            sym.alpha -= 0.035;
+            sym.targetScale = 0.2;
+            if (sym.alpha <= 0) {
+              symbols.splice(i, 1);
+              continue;
+            }
+          }
+
+          drawSymbol(sym, theme);
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          p.life -= p.decay;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.translate(p.x, p.y);
+          if (p.isStar) {
+            drawStarPath(ctx, p.r * 1.35, 4, 0.42);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r * p.life, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        requestAnimationFrame(updateAndRender);
+      }
+
+      // =====================================================
+      // 8. 3-SECOND HOLD PARENT MENU & CONTROLS
+      // =====================================================
+      const lockBtn = document.getElementById('parent-lock-btn');
+      const lockRing = document.getElementById('lock-ring');
+      const modal = document.getElementById('parent-modal');
+      const HOLD_MS = 3000;
+      const RING_CIRC = 113.1;
+      let holdStart = null;
+      let holdRaf = null;
+      let holdPointerId = null;
+
+      function cancelHold() {
+        holdStart = null;
+        holdPointerId = null;
+        lockBtn.classList.remove('holding');
+        lockRing.style.strokeDashoffset = RING_CIRC;
+        if (holdRaf) cancelAnimationFrame(holdRaf);
+        holdRaf = null;
+      }
+
+      function tickHold() {
+        if (!holdStart) return;
+        const elapsed = performance.now() - holdStart;
+        const progress = Math.min(1, elapsed / HOLD_MS);
+        lockRing.style.strokeDashoffset = RING_CIRC * (1 - progress);
+        if (progress >= 1) {
+          cancelHold();
+          modal.classList.add('open');
+        } else {
+          holdRaf = requestAnimationFrame(tickHold);
+        }
+      }
+
+      lockBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        holdPointerId = e.pointerId;
+        lockBtn.setPointerCapture(e.pointerId);
+        holdStart = performance.now();
+        lockBtn.classList.add('holding');
+        holdRaf = requestAnimationFrame(tickHold);
+      });
+
+      lockBtn.addEventListener('pointerup', (e) => {
+        if (e.pointerId === holdPointerId) cancelHold();
+      });
+      lockBtn.addEventListener('pointercancel', cancelHold);
+
+      document.getElementById('close-menu-btn').addEventListener('click', () => {
+        modal.classList.remove('open');
+      });
+
+      // Theme buttons
+      function applyThemeUI() {
+        document.querySelectorAll('[data-theme]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.theme === prefs.theme);
+        });
+        const meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', THEMES[prefs.theme].themeColor);
+        document.body.style.background = THEMES[prefs.theme].bgTop;
+      }
+
+      document.querySelectorAll('[data-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          prefs.theme = btn.dataset.theme;
+          applyThemeUI();
+          savePrefs();
+        });
+      });
+
+      // Pace buttons
+      function applyPaceUI() {
+        document.querySelectorAll('[data-pace]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.pace === prefs.pace);
+        });
+      }
+
+      document.querySelectorAll('[data-pace]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          prefs.pace = btn.dataset.pace;
+          applyPaceUI();
+          savePrefs();
+        });
+      });
+
+      // Sound toggle
+      const soundToggle = document.getElementById('toggle-sound');
+      soundToggle.checked = prefs.sound;
+      soundToggle.addEventListener('change', () => {
+        prefs.sound = soundToggle.checked;
+        savePrefs();
+      });
+
+      // Wake Lock toggle
+      const wakeToggle = document.getElementById('toggle-wakelock');
+      wakeToggle.checked = prefs.wakeLock;
+      wakeToggle.addEventListener('change', () => {
+        prefs.wakeLock = wakeToggle.checked;
+        savePrefs();
+        if (prefs.wakeLock) acquireWakeLock();
+        else releaseWakeLock();
+      });
+
+      // Reset symbols
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        seedSymbols();
+        modal.classList.remove('open');
+      });
+
+      // Fullscreen toggle
+      document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+      });
+
+      // =====================================================
+      // 9. PWA INSTALL PROMPT & SERVICE WORKER
+      // =====================================================
+      let deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        installBtn.style.display = 'block';
+      });
+
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.style.display = 'none';
+      });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // =====================================================
+      // 10. INIT
+      // =====================================================
+      window.addEventListener('resize', resize);
+      applyThemeUI();
+      applyPaceUI();
+      resize();
+      seedSymbols();
+      acquireWakeLock();
+      requestAnimationFrame(updateAndRender);
+    })();
+  </script>
+</body>
+</html>
